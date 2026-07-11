@@ -1,0 +1,7 @@
+node_modules/
+.edgeone/
+.env
+package.json
+package-lock.json
+.DS_Store
+*.log

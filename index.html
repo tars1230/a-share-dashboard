@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>A 股研究工作台 · 2026-07-11</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@500;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          bg:        '#FAFAF7',
+          card:      '#FFFFFF',
+          ink:       '#0F1419',
+          ink2:      '#5C6478',
+          ink3:      '#A0A8B8',
+          up:        '#2C7C5C',
+          down:      '#C73E3A',
+          warn:      '#E5941C',
+          neutral:   '#8089A0',
+          line:      '#D5D9E0',
+          accent:    '#1A4670',
+          unread:    '#F4F6F9'
+        },
+        fontFamily: {
+          serif:   ['"Noto Serif SC"', 'serif'],
+          sans:    ['"Noto Sans SC"', 'Inter', 'sans-serif'],
+          mono:    ['"JetBrains Mono"', 'monospace']
+        }
+      }
+    }
+  }
+</script>
+
+<style>
+  body { font-family: 'Noto Sans SC', 'Inter', sans-serif; background: #FAFAF7; color: #0F1419; }
+  .num  { font-feature-settings: 'tnum' 1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 2px 6px; border-radius: 3px; letter-spacing: -0.01em; }
+  .src-tushare  { background: #EAF1F8; color: #1A4670; }
+  .src-westock  { background: #FFF1E5; color: #B86A1F; }
+  .src-tdx      { background: #F1E8F5; color: #6B3F8A; }
+  .src-cls      { background: #E8F2EE; color: #2C7C5C; }
+  .src-sse      { background: #F4E8E8; color: #8B3838; }
+  .src-ai       { background: #FFFBE8; color: #8B6E1B; border: 1px solid #E5941C; }
+  .src-user     { background: #EDEDF2; color: #5C6478; }
+  .src-hkex     { background: #EBE8F2; color: #4B3F8A; }
+
+  .trigger-edge { border-left: 4px solid #E5941C; }
+  .unread-edge  { border-left: 4px solid #1A4670; }
+
+  .spark-up   { color: #2C7C5C; }
+  .spark-down { color: #C73E3A; }
+  .spark-flat { color: #8089A0; }
+
+  .stat-num {
+    font-family: 'Inter', sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+    letter-spacing: -0.02em;
+  }
+
+  .section-title {
+    font-family: 'Noto Serif SC', serif;
+    font-weight: 700;
+    letter-spacing: -0.005em;
+  }
+
+  .tab-active { color: #0F1419; border-bottom-color: #0F1419; }
+  .tab        { color: #5C6478; border-bottom-color: transparent; }
+
+  .card-h { transition: transform 120ms ease, box-shadow 120ms ease; }
+  .card-h:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(15,20,25,0.06); }
+
+  .pb-track { background: #ECEEF2; height: 6px; border-radius: 3px; overflow: hidden; position: relative; }
+  .pb-fill  { height: 100%; border-radius: 3px; }
+
+  .star { cursor: pointer; color: #D5D9E0; transition: color 120ms; }
+  .star.active, .star:hover { color: #E5941C; }
+
+  .dot { width: 6px; height: 6px; border-radius: 999px; display: inline-block; }
+
+  .fade-in { animation: fadeIn 200ms ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* K 线缩略 */
+  .k-mini { display: flex; gap: 2px; align-items: flex-end; height: 20px; }
+  .k-bar  { width: 3px; border-radius: 1px; }
+
+  /* 单股深挖抽屉 */
+  .drawer-overlay { display: none; position: fixed; inset: 0; background: rgba(15,20,25,0.25); z-index: 50; }
+  .drawer-overlay.open { display: block; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 50%; min-width: 600px; background: #FFFFFF; z-index: 51; transform: translateX(100%); transition: transform 240ms ease; box-shadow: -8px 0 32px rgba(15,20,25,0.12); overflow-y: auto; }
+  .drawer.open { transform: translateX(0); }
+</style>
+</head>
+
+<body class="bg-bg">
+
+<!-- 全局栏 -->
+<header class="sticky top-0 z-30 bg-bg/85 backdrop-blur border-b border-line">
+  <div class="max-w-[1400px] mx-auto px-8 py-5 flex items-center justify-between">
+    <div class="flex items-baseline gap-4">
+      <h1 class="section-title text-2xl text-ink">A 股研究工作台</h1>
+      <span class="mono text-ink2">PTB · Personal Ten-Bagger</span>
+    </div>
+    <div class="flex items-center gap-6">
+      <span class="num text-sm text-ink2">2026-07-11 周六 · 收盘后</span>
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-warn/15 text-warn text-xs font-semibold num">3</span>
+        <span class="text-sm text-ink2">今日触发</span>
+      </div>
+      <button class="text-sm text-ink2 hover:text-ink">⚙ 设置</button>
+      <div class="w-8 h-8 rounded-full bg-accent text-white flex items-center justify-center text-xs font-medium">C</div>
+    </div>
+  </div>
+  <div class="max-w-[1400px] mx-auto px-8 flex items-center gap-1">
+    <button class="tab tab-active px-4 py-3 text-sm font-medium border-b-2">A 股</button>
+    <button class="tab px-4 py-3 text-sm font-medium border-b-2">港股</button>
+    <button class="tab px-4 py-3 text-sm font-medium border-b-2">双市场联动</button>
+    <div class="flex-1"></div>
+    <div class="flex items-center gap-1.5 text-xs text-ink2 pb-3">
+      <span class="mono src-ai">AI 综合</span>
+      <span class="mono src-tushare">tushare</span>
+      <span class="mono src-westock">westock</span>
+      <span class="mono src-tdx">tdx</span>
+      <span class="mono src-cls">财联社</span>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-[1400px] mx-auto px-8 py-8 space-y-8">
+
+  <!-- 2.1 宏观宽度 + 2.2 资产配置 -->
+  <section class="grid grid-cols-12 gap-6 fade-in">
+
+    <!-- 2.1 宏观宽度 -->
+    <div class="col-span-7 card-h bg-card border border-line rounded-lg p-6">
+      <div class="flex items-baseline justify-between mb-5">
+        <h2 class="section-title text-xl text-ink">🌍 宏观宽度</h2>
+        <div class="flex items-center gap-2">
+          <span class="mono src-ai">AI 综合</span>
+          <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-medium bg-warn/10 text-warn">防御期 ↓</span>
+        </div>
+      </div>
+
+      <!-- 全球宏观 -->
+      <div class="mb-5">
+        <div class="text-xs uppercase tracking-wider text-ink3 mb-3">全球宏观</div>
+        <div class="grid grid-cols-5 gap-4">
+          <div>
+            <div class="text-xs text-ink2">美联储利率 FF</div>
+            <div class="stat-num text-2xl text-ink mt-1">5.25<span class="text-sm text-ink2">%</span></div>
+            <div class="text-xs text-ink3 mt-0.5">持平 · 降息周期中</div>
+          </div>
+          <div>
+            <div class="text-xs text-ink2">2Y 美债</div>
+            <div class="stat-num text-2xl text-ink mt-1">4.62<span class="text-sm text-ink2">%</span></div>
+            <div class="text-xs spark-down mt-0.5">↓ 较上周 -8 bp</div>
+          </div>
+          <div>
+            <div class="text-xs text-ink2">美国 CPI YoY</div>
+            <div class="stat-num text-2xl text-ink mt-1">3.1<span class="text-sm text-ink2">%</span></div>
+            <div class="text-xs text-ink3 mt-0.5">前值 3.2%</div>
+          </div>
+          <div>
+            <div class="text-xs text-ink2">VIX</div>
+            <div class="stat-num text-2xl text-ink mt-1">14.5</div>
+            <div class="text-xs spark-up mt-0.5">低波动 · 警戒 >20</div>
+          </div>
+          <div>
+            <div class="text-xs text-ink2">美元指数 DXY</div>
+            <div class="stat-num text-2xl text-ink mt-1">104.2</div>
+            <div class="text-xs spark-down mt-0.5">强美元 · 破 103 加债</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中国宏观 -->
+      <div class="mb-5 pb-5 border-b border-line">
+        <div class="text-xs uppercase tracking-wider text-ink3 mb-3">中国宏观</div>
+        <div class="grid grid-cols-5 gap-4">
+          <div>
+            <div class="text-xs text-ink2">制造业 PMI</div>
+            <div class="stat-num text-2xl text-ink mt-1">50.3</div>
+            <div class="text-xs text-warn mt-0.5">边缘扩张</div>
+          </div>
+          <div>
+            <div class="text-xs text-ink2">社融 TTM</div>
+            <div class="stat-num text-2xl text-ink mt-1">35.2<span class="text-sm text-ink2">万亿</span></div>
+            <div class="text-xs spark-down mt-0.5">增速放缓</div>
+          </div>
+          <div>
+            <div class="text-xs text-ink2">10Y 国债</div>
+            <div class="stat-num text-2xl text-ink mt-1">2.18<span class="text-sm text-ink2">%</span></div>
+            <div class="text-xs text-ink3 mt-0.5">中性</div>
+          </div>
+          <div>
+            <div class="text-xs text-ink2">USDCNH</div>
+            <div class="stat-num text-2xl text-ink mt-1">7.21</div>
+            <div class="text-xs spark-up mt-0.5">↑ 离岸偏强</div>
+          </div>
+          <div>
+            <div class="text-xs text-ink2">风险偏好</div>
+            <div class="stat-num text-2xl text-warn mt-1">↓ 防御</div>
+            <div class="text-xs text-ink3 mt-0.5">5 因子综合</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- A 股市场宽度 -->
+      <div class="mb-5">
+        <div class="text-xs uppercase tracking-wider text-ink3 mb-3">A 股市场宽度</div>
+        <div class="grid grid-cols-4 gap-4">
+          <div>
+            <div class="text-xs text-ink2">沪深 300 站上 20 SMA</div>
+            <div class="stat-num text-3xl text-ink mt-1">62.4<span class="text-sm text-ink2">%</span></div>
+            <div class="pb-track mt-2"><div class="pb-fill bg-up" style="width:62.4%"></div></div>
+          </div>
+          <div>
+            <div class="text-xs text-ink2">申万 31 行业站上 20 SMA</div>
+            <div class="stat-num text-3xl text-ink mt-1">51.6<span class="text-sm text-ink2">%</span></div>
+            <div class="pb-track mt-2"><div class="pb-fill bg-neutral" style="width:51.6%"></div></div>
+          </div>
+          <div>
+            <div class="text-xs text-ink2">两市成交额</div>
+            <div class="stat-num text-3xl text-ink mt-1">8.5<span class="text-sm text-ink2">万亿</span></div>
+            <div class="text-xs spark-up mt-0.5">↑ vs MA5</div>
+          </div>
+          <div>
+            <div class="text-xs text-ink2">北向资金</div>
+            <div class="stat-num text-3xl text-up mt-1">+12<span class="text-sm"> 亿</span></div>
+            <div class="text-xs spark-up mt-0.5">净流入</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PTB 赛道宽度 -->
+      <div>
+        <div class="text-xs uppercase tracking-wider text-ink3 mb-3">PTB 赛道宽度</div>
+        <div class="grid grid-cols-3 gap-4">
+          <div class="bg-bg rounded p-3">
+            <div class="flex items-center justify-between">
+              <div class="text-xs text-ink2">D-1 端侧 AI</div>
+              <span class="mono src-tushare" style="font-size:10px">tushare</span>
+            </div>
+            <div class="stat-num text-2xl text-up mt-1">80%</div>
+            <div class="text-xs text-ink3 mt-0.5">26 候选 · 21 站上 20 SMA</div>
+            <div class="pb-track mt-2"><div class="pb-fill bg-up" style="width:80%"></div></div>
+          </div>
+          <div class="bg-bg rounded p-3">
+            <div class="flex items-center justify-between">
+              <div class="text-xs text-ink2">D-2 人形机器人</div>
+              <span class="mono src-tushare" style="font-size:10px">tushare</span>
+            </div>
+            <div class="stat-num text-2xl text-neutral mt-1">60%</div>
+            <div class="text-xs text-ink3 mt-0.5">31 候选 · 19 站上</div>
+            <div class="pb-track mt-2"><div class="pb-fill bg-neutral" style="width:60%"></div></div>
+          </div>
+          <div class="bg-bg rounded p-3 trigger-edge pl-4">
+            <div class="flex items-center justify-between">
+              <div class="text-xs text-ink2">D-3 主业剥离型反转</div>
+              <span class="mono src-tushare" style="font-size:10px">tushare</span>
+            </div>
+            <div class="stat-num text-2xl text-down mt-1">95%</div>
+            <div class="text-xs text-warn mt-0.5">32 候选 · 30 站上 · 顶部预警</div>
+            <div class="pb-track mt-2"><div class="pb-fill bg-down" style="width:95%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2.2 资产配置 -->
+    <div class="col-span-5 card-h bg-card border border-line rounded-lg p-6">
+      <div class="flex items-baseline justify-between mb-5">
+        <h2 class="section-title text-xl text-ink">💰 资产配置</h2>
+        <span class="mono src-ai">AI 综合</span>
+      </div>
+
+      <div class="space-y-4 mb-6">
+        <div>
+          <div class="flex items-baseline justify-between text-sm mb-1.5">
+            <span class="text-ink font-medium">现金</span>
+            <span class="num text-ink2">推荐 <span class="text-ink font-semibold">35%</span> · 实际 <span class="text-ink font-semibold">38%</span> · 偏差 <span class="text-warn">+3%</span></span>
+          </div>
+          <div class="pb-track relative">
+            <div class="pb-fill bg-up" style="width:35%"></div>
+            <div class="absolute top-0 h-full w-px bg-warn" style="left:38%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-baseline justify-between text-sm mb-1.5">
+            <span class="text-ink font-medium">A 股</span>
+            <span class="num text-ink2">推荐 <span class="text-ink font-semibold">45%</span> · 实际 <span class="text-ink font-semibold">47%</span> · 偏差 <span class="text-warn">+2%</span></span>
+          </div>
+          <div class="pb-track relative">
+            <div class="pb-fill bg-accent" style="width:45%"></div>
+            <div class="absolute top-0 h-full w-px bg-warn" style="left:47%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-baseline justify-between text-sm mb-1.5">
+            <span class="text-ink font-medium">美债</span>
+            <span class="num text-ink2">推荐 <span class="text-ink font-semibold">10%</span> · 实际 <span class="text-ink font-semibold">7%</span> · 偏差 <span class="text-down">-3%</span></span>
+          </div>
+          <div class="pb-track relative">
+            <div class="pb-fill bg-neutral" style="width:10%"></div>
+            <div class="absolute top-0 h-full w-px bg-warn" style="left:7%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-baseline justify-between text-sm mb-1.5">
+            <span class="text-ink font-medium">黄金</span>
+            <span class="num text-ink2">推荐 <span class="text-ink font-semibold">10%</span> · 实际 <span class="text-ink font-semibold">8%</span> · 偏差 <span class="text-down">-2%</span></span>
+          </div>
+          <div class="pb-track relative">
+            <div class="pb-fill bg-warn" style="width:10%"></div>
+            <div class="absolute top-0 h-full w-px bg-warn" style="left:8%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-baseline justify-between text-sm mb-1.5">
+            <span class="text-ink font-medium">期货 / 对冲</span>
+            <span class="num text-ink2">推荐 <span class="text-ink font-semibold">0%</span> · 实际 <span class="text-ink font-semibold">0%</span> · 偏差 <span class="text-ink3">±0</span></span>
+          </div>
+          <div class="pb-track relative">
+            <div class="pb-fill bg-ink3" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 触发条件 -->
+      <div>
+        <div class="text-xs uppercase tracking-wider text-ink3 mb-3">触发条件（命中 → 加色块 + 行动建议）</div>
+        <div class="space-y-2 text-sm">
+          <div class="flex items-center justify-between py-2 px-3 rounded bg-warn/8 border-l-4 border-warn pl-4">
+            <span class="text-ink">美元指数 &gt; 104 强美元 → 加美债至 12%</span>
+            <span class="mono src-ai">命中</span>
+          </div>
+          <div class="flex items-center justify-between py-2 px-3 rounded bg-bg">
+            <span class="text-ink2">VIX &gt; 25 或宏观宽度 &lt; 30% → 期货 +5%</span>
+            <span class="num text-ink3 text-xs">未命中</span>
+          </div>
+          <div class="flex items-center justify-between py-2 px-3 rounded bg-warn/8 border-l-4 border-warn pl-4">
+            <span class="text-ink">D-1/D-2/D-3 宽度全 &gt; 60% → A 股 +5%</span>
+            <span class="mono src-ai">命中</span>
+          </div>
+          <div class="flex items-center justify-between py-2 px-3 rounded bg-bg">
+            <span class="text-ink2">美 10Y &gt; 4.5% → 美债 +5%</span>
+            <span class="num text-ink3 text-xs">未命中</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 pt-5 border-t border-line">
+        <div class="text-xs text-ink2 mb-2">AI 行动建议</div>
+        <div class="bg-warn/8 rounded p-3 text-sm text-ink leading-relaxed border-l-4 border-warn pl-4">
+          防御期特征已现，DXY 104.2 + D-3 宽度 95% 顶部信号 → <span class="font-semibold text-warn">建议减 D-3 仓位 30%，加美债至 12%</span>。下次触发检查：8/15 中报窗口。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2.3 持仓监控 -->
+  <section class="card-h bg-card border border-line rounded-lg p-6 fade-in">
+    <div class="flex items-baseline justify-between mb-5">
+      <h2 class="section-title text-xl text-ink">📊 持仓监控 · PTB TOP 10</h2>
+      <div class="flex items-center gap-3">
+        <span class="text-xs text-ink2">默认核心 10</span>
+        <button class="text-xs text-accent hover:underline num">展开替补 15 ›</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-5 gap-3">
+      <div class="border border-line rounded p-4 card-h cursor-pointer" onclick="openDrawer('协鑫能科')">
+        <div class="flex items-baseline justify-between mb-1">
+          <span class="font-semibold text-ink">协鑫能科</span>
+          <span class="num text-xs text-ink2">002015.SZ</span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2">
+          <span class="stat-num text-xl text-ink">¥ 8.45</span>
+          <span class="num text-xs spark-up">+1.20%</span>
+        </div>
+        <div class="flex items-center gap-1.5 mb-2">
+          <span class="mono bg-up/10 text-up" style="font-size:10px">92 分</span>
+          <span class="mono bg-bg text-ink2" style="font-size:10px">D-3</span>
+          <span class="text-xs text-ink2 num">12 日</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="spark-cell text-neutral">
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="text-xs ml-1">5/20/60</span>
+          </div>
+          <span class="mono src-tushare" style="font-size:9px">触发</span>
+        </div>
+      </div>
+
+      <div class="border border-line rounded p-4 card-h cursor-pointer" onclick="openDrawer('立讯精密')">
+        <div class="flex items-baseline justify-between mb-1">
+          <span class="font-semibold text-ink">立讯精密</span>
+          <span class="num text-xs text-ink2">002475.SZ</span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2">
+          <span class="stat-num text-xl text-ink">¥ 38.20</span>
+          <span class="num text-xs spark-down">-0.50%</span>
+        </div>
+        <div class="flex items-center gap-1.5 mb-2">
+          <span class="mono bg-up/10 text-up" style="font-size:10px">88 分</span>
+          <span class="mono bg-bg text-ink2" style="font-size:10px">D-2/D-3</span>
+          <span class="text-xs text-ink2 num">12 日</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="spark-cell text-neutral">
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="dot bg-neutral"></span>
+            <span class="text-xs ml-1">5/20/60</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="border border-line rounded p-4 card-h cursor-pointer" onclick="openDrawer('上海电气')">
+        <div class="flex items-baseline justify-between mb-1">
+          <span class="font-semibold text-ink">上海电气</span>
+          <span class="num text-xs text-ink2">601727.SH</span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2">
+          <span class="stat-num text-xl text-ink">¥ 5.68</span>
+          <span class="num text-xs spark-up">+0.18%</span>
+        </div>
+        <div class="flex items-center gap-1.5 mb-2">
+          <span class="mono bg-up/10 text-up" style="font-size:10px">90 分</span>
+          <span class="mono bg-bg text-ink2" style="font-size:10px">D-3</span>
+          <span class="text-xs text-ink2 num">12 日</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="spark-cell text-neutral">
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="text-xs ml-1">5/20/60</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="border border-line rounded p-4 card-h cursor-pointer" onclick="openDrawer('领益智造')">
+        <div class="flex items-baseline justify-between mb-1">
+          <span class="font-semibold text-ink">领益智造</span>
+          <span class="num text-xs text-ink2">002600.SZ</span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2">
+          <span class="stat-num text-xl text-ink">¥ 7.92</span>
+          <span class="num text-xs spark-up">+2.30%</span>
+        </div>
+        <div class="flex items-center gap-1.5 mb-2">
+          <span class="mono bg-up/10 text-up" style="font-size:10px">83 分</span>
+          <span class="mono bg-bg text-ink2" style="font-size:10px">D-2/D-3</span>
+          <span class="text-xs text-ink2 num">12 日</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="spark-cell text-neutral">
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="text-xs ml-1">5/20/60</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="border border-line rounded p-4 card-h cursor-pointer trigger-edge pl-5 relative" onclick="openDrawer('翱捷科技-U')">
+        <div class="flex items-baseline justify-between mb-1">
+          <span class="font-semibold text-ink">翱捷科技-U</span>
+          <span class="num text-xs text-ink2">688220.SH</span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2">
+          <span class="stat-num text-xl text-ink">¥ 95.40</span>
+          <span class="num text-xs spark-flat">0.00%</span>
+        </div>
+        <div class="flex items-center gap-1.5 mb-2">
+          <span class="mono bg-up/10 text-up" style="font-size:10px">85 分</span>
+          <span class="mono bg-bg text-ink2" style="font-size:10px">D-1</span>
+          <span class="text-xs text-ink2 num">12 日</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="spark-cell text-neutral">
+            <span class="dot bg-neutral"></span>
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="text-xs ml-1">5/20/60</span>
+          </div>
+          <span class="mono src-tushare" style="font-size:9px">⏰ 8/20 解禁</span>
+        </div>
+      </div>
+
+      <div class="border border-line rounded p-4 card-h cursor-pointer" onclick="openDrawer('双环传动')">
+        <div class="flex items-baseline justify-between mb-1">
+          <span class="font-semibold text-ink">双环传动</span>
+          <span class="num text-xs text-ink2">002472.SZ</span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2">
+          <span class="stat-num text-xl text-ink">¥ 26.80</span>
+          <span class="num text-xs spark-down">-2.30%</span>
+        </div>
+        <div class="flex items-center gap-1.5 mb-2">
+          <span class="mono bg-up/10 text-up" style="font-size:10px">82 分</span>
+          <span class="mono bg-bg text-ink2" style="font-size:10px">D-2</span>
+          <span class="text-xs text-ink2 num">12 日</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="spark-cell text-neutral">
+            <span class="dot bg-down"></span>
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="text-xs ml-1">5/20/60</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="border border-line rounded p-4 card-h cursor-pointer" onclick="openDrawer('乐鑫科技')">
+        <div class="flex items-baseline justify-between mb-1">
+          <span class="font-semibold text-ink">乐鑫科技</span>
+          <span class="num text-xs text-ink2">688018.SH</span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2">
+          <span class="stat-num text-xl text-ink">¥ 132.50</span>
+          <span class="num text-xs spark-up">+0.85%</span>
+        </div>
+        <div class="flex items-center gap-1.5 mb-2">
+          <span class="mono bg-up/10 text-up" style="font-size:10px">82 分</span>
+          <span class="mono bg-bg text-ink2" style="font-size:10px">D-1</span>
+          <span class="text-xs text-ink2 num">12 日</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="spark-cell text-neutral">
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="text-xs ml-1">5/20/60</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="border border-line rounded p-4 card-h cursor-pointer" onclick="openDrawer('拓普集团')">
+        <div class="flex items-baseline justify-between mb-1">
+          <span class="font-semibold text-ink">拓普集团</span>
+          <span class="num text-xs text-ink2">601689.SH</span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2">
+          <span class="stat-num text-xl text-ink">¥ 48.30</span>
+          <span class="num text-xs spark-down">-1.20%</span>
+        </div>
+        <div class="flex items-center gap-1.5 mb-2">
+          <span class="mono bg-up/10 text-up" style="font-size:10px">72 分</span>
+          <span class="mono bg-bg text-ink2" style="font-size:10px">D-2</span>
+          <span class="text-xs text-ink2 num">12 日</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="spark-cell text-neutral">
+            <span class="dot bg-down"></span>
+            <span class="dot bg-neutral"></span>
+            <span class="dot bg-up"></span>
+            <span class="text-xs ml-1">5/20/60</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="border border-line rounded p-4 card-h cursor-pointer" onclick="openDrawer('雷赛智能')">
+        <div class="flex items-baseline justify-between mb-1">
+          <span class="font-semibold text-ink">雷赛智能</span>
+          <span class="num text-xs text-ink2">002979.SZ</span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2">
+          <span class="stat-num text-xl text-ink">¥ 32.15</span>
+          <span class="num text-xs spark-down">-0.95%</span>
+        </div>
+        <div class="flex items-center gap-1.5 mb-2">
+          <span class="mono bg-up/10 text-up" style="font-size:10px">78 分</span>
+          <span class="mono bg-bg text-ink2" style="font-size:10px">D-2</span>
+          <span class="text-xs text-ink2 num">12 日</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="spark-cell text-neutral">
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="dot bg-neutral"></span>
+            <span class="text-xs ml-1">5/20/60</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="border border-line rounded p-4 card-h cursor-pointer" onclick="openDrawer('兆威机电')">
+        <div class="flex items-baseline justify-between mb-1">
+          <span class="font-semibold text-ink">兆威机电</span>
+          <span class="num text-xs text-ink2">003021.SZ</span>
+        </div>
+        <div class="flex items-baseline gap-2 mb-2">
+          <span class="stat-num text-xl text-ink">¥ 58.90</span>
+          <span class="num text-xs spark-up">+1.50%</span>
+        </div>
+        <div class="flex items-center gap-1.5 mb-2">
+          <span class="mono bg-up/10 text-up" style="font-size:10px">75 分</span>
+          <span class="mono bg-bg text-ink2" style="font-size:10px">D-2</span>
+          <span class="text-xs text-ink2 num">12 日</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="spark-cell text-neutral">
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="dot bg-up"></span>
+            <span class="text-xs ml-1">5/20/60</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-4 flex items-center gap-4 text-xs text-ink2">
+      <span>3 段动量: 5 日 / 20 日 / 60 日 momentum</span>
+      <span>·</span>
+      <span>↑ 站上 20 SMA  /  触发警示: 卡片左侧 4px 橙边</span>
+    </div>
+  </section>
+
+  <!-- 2.6 港股联动 + 2.5 客观信息流 -->
+  <section class="grid grid-cols-12 gap-6 fade-in">
+
+    <div class="col-span-7 card-h bg-card border border-line rounded-lg p-6">
+      <div class="flex items-baseline justify-between mb-5">
+        <h2 class="section-title text-xl text-ink">🇭🇰 港股联动</h2>
+        <span class="mono src-westock">westock · tushare</span>
+      </div>
+
+      <div class="grid grid-cols-4 gap-4 mb-5">
+        <div>
+          <div class="text-xs text-ink2">恒生指数 HSI</div>
+          <div class="stat-num text-2xl text-ink mt-1">18,234</div>
+          <div class="text-xs spark-down mt-0.5">-0.60% · 站上 20 SMA 42.5%</div>
+        </div>
+        <div>
+          <div class="text-xs text-ink2">恒生科技 HSTECH</div>
+          <div class="stat-num text-2xl text-ink mt-1">3,654</div>
+          <div class="text-xs spark-down mt-0.5">-1.20% · 站上 20 SMA 38.0%</div>
+        </div>
+        <div>
+          <div class="text-xs text-ink2">南向资金今日</div>
+          <div class="stat-num text-2xl text-up mt-1">+85<span class="text-sm"> 亿</span></div>
+          <div class="text-xs spark-up mt-0.5">5 日累计 +352 亿</div>
+        </div>
+        <div>
+          <div class="text-xs text-ink2">AH 溢价指数</div>
+          <div class="stat-num text-2xl text-warn mt-1">138.4</div>
+          <div class="text-xs text-warn mt-0.5">A 相对 H 高估 38%</div>
+        </div>
+      </div>
+
+      <div class="mb-3 flex items-baseline justify-between">
+        <div class="text-xs uppercase tracking-wider text-ink3">A/H 双重上市公司价差（Top 5）</div>
+        <span class="text-xs text-ink2">点击行 → 单股深挖</span>
+      </div>
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-xs text-ink2 border-b border-line">
+            <th class="text-left py-2 font-medium">公司</th>
+            <th class="text-right py-2 font-medium">A 股</th>
+            <th class="text-right py-2 font-medium">H 股 (HK$)</th>
+            <th class="text-right py-2 font-medium">A/H 折溢 %</th>
+            <th class="text-right py-2 font-medium">套利方向</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="border-b border-line/50 hover:bg-bg cursor-pointer" onclick="openDrawer('中国平安')">
+            <td class="py-2.5 text-ink">中国平安</td>
+            <td class="text-right num text-ink">¥ 47.20</td>
+            <td class="text-right num text-ink">38.50</td>
+            <td class="text-right num text-warn">+22.6%</td>
+            <td class="text-right"><span class="mono src-ai">买 H</span></td>
+          </tr>
+          <tr class="border-b border-line/50 hover:bg-bg cursor-pointer" onclick="openDrawer('招商银行')">
+            <td class="py-2.5 text-ink">招商银行</td>
+            <td class="text-right num text-ink">¥ 35.80</td>
+            <td class="text-right num text-ink">28.40</td>
+            <td class="text-right num text-warn">+26.1%</td>
+            <td class="text-right"><span class="mono src-ai">买 H</span></td>
+          </tr>
+          <tr class="border-b border-line/50 hover:bg-bg cursor-pointer" onclick="openDrawer('比亚迪')">
+            <td class="py-2.5 text-ink">比亚迪</td>
+            <td class="text-right num text-ink">¥ 252.30</td>
+            <td class="text-right num text-ink">198.60</td>
+            <td class="text-right num text-warn">+27.0%</td>
+            <td class="text-right"><span class="mono src-ai">买 H</span></td>
+          </tr>
+          <tr class="border-b border-line/50 hover:bg-bg cursor-pointer" onclick="openDrawer('美的集团')">
+            <td class="py-2.5 text-ink">美的集团</td>
+            <td class="text-right num text-ink">¥ 68.50</td>
+            <td class="text-right num text-ink">54.20</td>
+            <td class="text-right num text-warn">+26.4%</td>
+            <td class="text-right"><span class="mono src-ai">买 H</span></td>
+          </tr>
+          <tr class="hover:bg-bg cursor-pointer" onclick="openDrawer('海螺水泥')">
+            <td class="py-2.5 text-ink">海螺水泥</td>
+            <td class="text-right num text-ink">¥ 24.30</td>
+            <td class="text-right num text-ink">19.00</td>
+            <td class="text-right num text-warn">+27.9%</td>
+            <td class="text-right"><span class="mono src-ai">买 H</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="mt-4 text-xs text-ink2 leading-relaxed">
+        汇率 USDCNH 7.21 · AH 溢价指数 &gt; 130 提示 A 股相对 H 普遍高估，可关注港股通南向加仓信号
+      </div>
+    </div>
+
+    <!-- 2.5 客观信息流 -->
+    <div class="col-span-5 card-h bg-card border border-line rounded-lg p-6">
+      <div class="flex items-baseline justify-between mb-5">
+        <h2 class="section-title text-xl text-ink">🛰 客观信息流</h2>
+        <div class="flex items-center gap-3 text-xs text-ink2">
+          <span>未读 <span class="num text-accent font-semibold">12</span></span>
+          <span>今日新增 <span class="num text-ink font-semibold">18</span></span>
+        </div>
+      </div>
+
+      <div class="space-y-2 max-h-[480px] overflow-y-auto pr-2">
+        <div class="flex items-start gap-3 py-2.5 px-3 bg-unread unread-edge rounded">
+          <span class="num text-xs text-ink2 mt-0.5 w-12 flex-shrink-0">15:32</span>
+          <span class="mono src-tushare flex-shrink-0 mt-0.5">tushare</span>
+          <span class="text-sm text-ink leading-relaxed flex-1">协鑫能科 8 月中报预披露时间窗公告，预约 8/15 出报告</span>
+          <span class="star active flex-shrink-0 mt-0.5">★</span>
+        </div>
+        <div class="flex items-start gap-3 py-2.5 px-3 bg-unread unread-edge rounded">
+          <span class="num text-xs text-ink2 mt-0.5 w-12 flex-shrink-0">15:30</span>
+          <span class="mono src-westock flex-shrink-0 mt-0.5">westock</span>
+          <span class="text-sm text-ink leading-relaxed flex-1">北向资金 +12 亿；立讯精密净买入 1.2 亿</span>
+          <span class="star flex-shrink-0 mt-0.5">★</span>
+        </div>
+        <div class="flex items-start gap-3 py-2.5 px-3 rounded">
+          <span class="num text-xs text-ink2 mt-0.5 w-12 flex-shrink-0">15:15</span>
+          <span class="mono src-tdx flex-shrink-0 mt-0.5">tdx</span>
+          <span class="text-sm text-ink leading-relaxed flex-1">机器人板块 -1.8%，双环传动跌 -2.3%，兆威机电 +1.5%</span>
+          <span class="star flex-shrink-0 mt-0.5">★</span>
+        </div>
+        <div class="flex items-start gap-3 py-2.5 px-3 rounded">
+          <span class="num text-xs text-ink2 mt-0.5 w-12 flex-shrink-0">14:50</span>
+          <span class="mono src-cls flex-shrink-0 mt-0.5">财联社</span>
+          <span class="text-sm text-ink leading-relaxed flex-1">国务院：新质生产力相关政策加快落地，端侧 AI / 人形机器人 利好</span>
+          <span class="star active flex-shrink-0 mt-0.5">★</span>
+        </div>
+        <div class="flex items-start gap-3 py-2.5 px-3 rounded">
+          <span class="num text-xs text-ink2 mt-0.5 w-12 flex-shrink-0">14:30</span>
+          <span class="mono src-sse flex-shrink-0 mt-0.5">上交所</span>
+          <span class="text-sm text-ink leading-relaxed flex-1">翱捷科技 8/20 解禁 1.2 亿股（占总股本 28.7%）</span>
+          <span class="star flex-shrink-0 mt-0.5">★</span>
+        </div>
+        <div class="flex items-start gap-3 py-2.5 px-3 rounded">
+          <span class="num text-xs text-ink2 mt-0.5 w-12 flex-shrink-0">14:15</span>
+          <span class="mono src-tushare flex-shrink-0 mt-0.5">tushare</span>
+          <span class="text-sm text-ink leading-relaxed flex-1">立讯精密：股东户数 -8.3%（较上周），筹码集中</span>
+          <span class="star flex-shrink-0 mt-0.5">★</span>
+        </div>
+        <div class="flex items-start gap-3 py-2.5 px-3 rounded">
+          <span class="num text-xs text-ink2 mt-0.5 w-12 flex-shrink-0">13:50</span>
+          <span class="mono src-westock flex-shrink-0 mt-0.5">westock</span>
+          <span class="text-sm text-ink leading-relaxed flex-1">协鑫能科 控股股东减持公告：拟减持不超 3%</span>
+          <span class="star flex-shrink-0 mt-0.5">★</span>
+        </div>
+        <div class="flex items-start gap-3 py-2.5 px-3 rounded">
+          <span class="num text-xs text-ink2 mt-0.5 w-12 flex-shrink-0">13:20</span>
+          <span class="mono src-hkex flex-shrink-0 mt-0.5">港交所</span>
+          <span class="text-sm text-ink leading-relaxed flex-1">南向资金午后加速：港股通净流入 +58 亿</span>
+          <span class="star flex-shrink-0 mt-0.5">★</span>
+        </div>
+        <div class="flex items-start gap-3 py-2.5 px-3 rounded">
+          <span class="num text-xs text-ink2 mt-0.5 w-12 flex-shrink-0">11:30</span>
+          <span class="mono src-cls flex-shrink-0 mt-0.5">财联社</span>
+          <span class="text-sm text-ink leading-relaxed flex-1">美联储 9 月降息概率提升至 65%（CME FedWatch）</span>
+          <span class="star flex-shrink-0 mt-0.5">★</span>
+        </div>
+        <div class="flex items-start gap-3 py-2.5 px-3 rounded">
+          <span class="num text-xs text-ink2 mt-0.5 w-12 flex-shrink-0">10:45</span>
+          <span class="mono src-tdx flex-shrink-0 mt-0.5">tdx</span>
+          <span class="text-sm text-ink leading-relaxed flex-1">端侧 AI 板块涨幅 Top3：翱捷 +3.2% / 乐鑫 +2.1% / 兆威 +1.5%</span>
+          <span class="star flex-shrink-0 mt-0.5">★</span>
+        </div>
+        <div class="flex items-start gap-3 py-2.5 px-3 rounded">
+          <span class="num text-xs text-ink2 mt-0.5 w-12 flex-shrink-0">09:30</span>
+          <span class="mono src-cls flex-shrink-0 mt-0.5">财联社</span>
+          <span class="text-sm text-ink leading-relaxed flex-1">AH 溢价指数开盘 139.2，A 股相对 H 高估信号持续</span>
+          <span class="star flex-shrink-0 mt-0.5">★</span>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-4 border-t border-line flex items-center justify-between text-xs text-ink2">
+        <span>每条来源标签 = 数据出处 · 无 AI 润色</span>
+        <button class="text-accent hover:underline">查看全部 35 条 ›</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2.4 单股深挖提示 -->
+  <section class="card-h bg-card border border-line rounded-lg p-6 fade-in">
+    <div class="flex items-baseline justify-between">
+      <div>
+        <h2 class="section-title text-xl text-ink">🔍 单股深挖</h2>
+        <p class="text-sm text-ink2 mt-1">点击顶部任意持仓卡片或港股联动行 → 右侧抽屉展示完整研究底稿（标的速览 / 评分拆解 / 6 份尽调报告 / 资金面 / 估值锚点 / AI 综合建议）</p>
+      </div>
+      <span class="text-xs text-ink2 num">已隐藏 · 点击触发</span>
+    </div>
+  </section>
+
+  <footer class="text-xs text-ink3 text-center py-6">
+    A 股研究工作台 · PRD v1.1 mockup · 2026-07-11 · 数据均为示例
+  </footer>
+</main>
+
+<!-- 单股深挖抽屉 -->
+<div id="drawer-overlay" class="drawer-overlay" onclick="closeDrawer()"></div>
+<aside id="drawer" class="drawer">
+  <div class="p-8">
+    <div class="flex items-baseline justify-between mb-6">
+      <div>
+        <h2 class="section-title text-2xl text-ink" id="drawer-title">协鑫能科</h2>
+        <p class="num text-sm text-ink2 mt-1">002015.SZ · D-3 主业剥离型反转</p>
+      </div>
+      <button onclick="closeDrawer()" class="text-ink2 hover:text-ink text-xl">✕</button>
+    </div>
+
+    <div class="grid grid-cols-4 gap-4 mb-6 pb-6 border-b border-line">
+      <div>
+        <div class="text-xs text-ink2">当前价</div>
+        <div class="stat-num text-2xl text-ink mt-1">¥ 8.45</div>
+        <div class="text-xs spark-up mt-0.5">+1.20%</div>
+      </div>
+      <div>
+        <div class="text-xs text-ink2">综合得分</div>
+        <div class="stat-num text-2xl text-up mt-1">92 / 100</div>
+        <div class="text-xs text-ink3 mt-0.5">基本面 84 × 资金面 38.9</div>
+      </div>
+      <div>
+        <div class="text-xs text-ink2">合理估值</div>
+        <div class="stat-num text-2xl text-ink mt-1">25-30</div>
+        <div class="text-xs text-ink3 mt-0.5">PE 25-30x × 2026E 6.35 亿</div>
+      </div>
+      <div>
+        <div class="text-xs text-ink2">持有</div>
+        <div class="stat-num text-2xl text-ink mt-1">12<span class="text-sm"> 日</span></div>
+        <div class="text-xs text-warn mt-0.5">⚠ 控股股东减持</div>
+      </div>
+    </div>
+
+    <div class="mb-6">
+      <div class="text-xs uppercase tracking-wider text-ink3 mb-3">评分拆解</div>
+      <div class="space-y-2">
+        <div class="flex items-center gap-3">
+          <span class="w-20 text-sm text-ink2">基本面</span>
+          <div class="flex-1 pb-track"><div class="pb-fill bg-up" style="width:84%"></div></div>
+          <span class="num text-sm text-up font-semibold w-12 text-right">84</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="w-20 text-sm text-ink2">资金面</span>
+          <div class="flex-1 pb-track"><div class="pb-fill bg-warn" style="width:38.9%"></div></div>
+          <span class="num text-sm text-warn font-semibold w-12 text-right">38.9</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="w-20 text-sm text-ink2">估值</span>
+          <div class="flex-1 pb-track"><div class="pb-fill bg-neutral" style="width:55%"></div></div>
+          <span class="num text-sm text-neutral font-semibold w-12 text-right">偏贵</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-6">
+      <div class="text-xs uppercase tracking-wider text-ink3 mb-3">关键看点</div>
+      <ol class="space-y-2 text-sm text-ink leading-relaxed">
+        <li>1. FA 国产替代龙头，国内市场份额 18%</li>
+        <li>2. 毛利率 39.14% 创新高，三新曲线（海外/FB/人形机器人）增长强劲</li>
+        <li>3. 2026E 净利 6.35 亿，PE 25-30x 合理区间 25-30 元</li>
+      </ol>
+    </div>
+
+    <div class="mb-6">
+      <div class="text-xs uppercase tracking-wider text-ink3 mb-3">主要风险</div>
+      <ol class="space-y-2 text-sm text-down leading-relaxed">
+        <li>1. 控股股东清仓减持（实测 -3.74%）</li>
+        <li>2. 股东户数 +22.6% 加速派发</li>
+        <li>3. 北向资金 6/30 逆势加仓 16.5%（部分修正卖压）</li>
+      </ol>
+    </div>
+
+    <div class="mb-6">
+      <div class="text-xs uppercase tracking-wider text-ink3 mb-3">6 份尽调报告</div>
+      <ul class="space-y-2 text-sm">
+        <li><a class="text-accent hover:underline" href="#">scan-D3-pivot-restructuring-2026-07-11.md</a> · 主业剥离型反转 Phase 1</li>
+        <li><a class="text-accent hover:underline" href="#">scan-D3-phase2-due-diligence-2026-07-11.md</a> · Phase 2 尽调</li>
+        <li><a class="text-accent hover:underline" href="#">scan-D3-phase3-risk-assessment-2026-07-11.md</a> · Phase 3 风险</li>
+        <li><a class="text-accent hover:underline" href="#">scan-final-cross-validation-2026-07-10.md</a> · 交叉验证</li>
+        <li><a class="text-accent hover:underline" href="#">portfolio-ten-bagger-etf-2026-07-11.md</a> · PTB ETF 草案</li>
+        <li><a class="text-accent hover:underline" href="#">PROJECT-INDEX-2026-07-11.md</a> · 项目 INDEX</li>
+      </ul>
+    </div>
+
+    <div class="mb-6">
+      <div class="text-xs uppercase tracking-wider text-ink3 mb-3">资金面快照</div>
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <div class="bg-bg rounded p-3">
+          <div class="text-xs text-ink2">股东户数变动</div>
+          <div class="num text-base text-warn mt-1">+22.6% (加速派发)</div>
+        </div>
+        <div class="bg-bg rounded p-3">
+          <div class="text-xs text-ink2">控股股东</div>
+          <div class="num text-base text-down mt-1">减持 -3.74%</div>
+        </div>
+        <div class="bg-bg rounded p-3">
+          <div class="text-xs text-ink2">北向持仓</div>
+          <div class="num text-base text-up mt-1">+16.5% (6/30)</div>
+        </div>
+        <div class="bg-bg rounded p-3">
+          <div class="text-xs text-ink2">质押率</div>
+          <div class="num text-base text-ink mt-1">0 (零质押)</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="flex items-center gap-2 mb-2">
+        <span class="mono src-ai">AI 建议</span>
+        <span class="text-xs text-ink2">明确标注 / 非客观信息</span>
+      </div>
+      <div class="bg-warn/8 rounded p-4 text-sm text-ink leading-relaxed border-l-4 border-warn pl-4">
+        综合：基本面 84/100 偏多 × 资金面 38.9/100 偏空 × 估值偏贵 → <span class="font-semibold text-warn">🟡 观望（低位分批）</span>。
+        建议：跌破 7.5 元时分批建仓；如控股股东减持继续 → 减仓至 3%。
+      </div>
+    </div>
+  </div>
+</aside>
+
+<script>
+  function openDrawer(name) {
+    document.getElementById('drawer-title').textContent = name;
+    document.getElementById('drawer').classList.add('open');
+    document.getElementById('drawer-overlay').classList.add('open');
+  }
+  function closeDrawer() {
+    document.getElementById('drawer').classList.remove('open');
+    document.getElementById('drawer-overlay').classList.remove('open');
+  }
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => {
+        t.classList.remove('tab-active');
+      });
+      tab.classList.add('tab-active');
+    });
+  });
+</script>
+
+</body>
+</html>
